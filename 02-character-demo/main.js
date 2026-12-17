@@ -87,7 +87,6 @@ const state = {
 };
 
 const ONESHOT = ['Punch', 'Jump', 'Wave', 'ThumbsUp', 'Yes', 'No', 'Death', 'WalkJump'];
-const LOCOMOTION = ['Idle', 'Walking', 'Running'];
 
 const clipLabel = document.getElementById('clipName');
 const clipsEl = document.getElementById('clips');
@@ -121,7 +120,8 @@ function playClip(name) {
     fadeTo(name, 0.12, true);
   } else {
     state.override = null;
-    state.emote = LOCOMOTION.includes(name) ? null : name;
+    // A clicked loop previews until movement or another clip replaces it.
+    state.emote = name === 'Idle' ? null : name;
     fadeTo(name, 0.22, false);
   }
 }
