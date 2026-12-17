@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Neon Drift</title>
+<style>
+  :root {
+    --cyan: #4ff0ff;
+    --pink: #ff3d6e;
+    --gold: #ffd45e;
+    --dim: #7fa8b8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #05060a; overflow: hidden; }
+  body {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color: #dff8ff;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.72) 100%);
+  }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    padding: 20px 24px; opacity: 0; transition: opacity .35s ease;
+  }
+  #hud.on { opacity: 1; }
+
+  .panel { position: absolute; }
+  #scoreWrap { top: 18px; left: 24px; }
+  #bestWrap  { top: 18px; right: 24px; text-align: right; }
+  .label {
+    font-size: 10px; letter-spacing: .28em; color: var(--dim);
+    text-transform: uppercase; margin-bottom: 3px;
+  }
+  .value {
+    font-size: 30px; font-weight: 700; line-height: 1;
+    color: #eafcff; text-shadow: 0 0 14px rgba(79,240,255,.65);
+    font-variant-numeric: tabular-nums;
+  }
+  #bestWrap .value { color: var(--gold); text-shadow: 0 0 14px rgba(255,212,94,.55); }
+
+  #hearts { bottom: 22px; left: 24px; display: flex; gap: 9px; }
+  .pip {
+    width: 15px; height: 15px; border-radius: 3px;
+    background: var(--cyan);
+    box-shadow: 0 0 12px rgba(79,240,255,.9);
+    transform: rotate(45deg);
+    transition: background .2s, box-shadow .2s, opacity .2s;
+  }
+  .pip.lost { background: #1b2733; box-shadow: none; opacity: .55; }
+
+  #combo {
+    position: absolute; left: 50%; top: 84px; transform: translate(-50%, 0) scale(.8);
+    font-size: 20px; font-weight: 700; letter-spacing: .1em;
+    color: var(--gold); text-shadow: 0 0 18px rgba(255,212,94,.8);
+    opacity: 0; transition: opacity .18s ease, transform .18s ease;
+  }
+  #combo.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  #velo { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: 180px; }
+  #veloBar {
+    height: 3px; width: 100%; background: rgba(79,240,255,.14);
+    border-radius: 2px; overflow: hidden;
+  }
+  #veloFill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #2fd7ff, #b9f7ff);
+    box-shadow: 0 0 12px rgba(79,240,255,.9);
+    transition: width .2s linear;
+  }
+  #velo .label { text-align: center; margin-top: 7px; font-size: 9px; }
+
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 45%, rgba(6,16,26,.55) 0%, rgba(3,5,9,.9) 70%);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    transition: opacity .3s ease; z-index: 10;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .card { text-align: center; padding: 26px 34px; max-width: 560px; }
+  .kicker {
+    font-size: 10px; letter-spacing: .45em; color: var(--dim);
+    text-transform: uppercase; margin-bottom: 14px;
+  }
+  h1 {
+    font-size: clamp(38px, 9vw, 74px); line-height: .95; letter-spacing: .06em;
+    font-weight: 800; margin-bottom: 6px;
+    color: #f2feff;
+    text-shadow: 0 0 12px rgba(79,240,255,.9), 0 0 46px rgba(0,170,255,.55), 0 0 90px rgba(0,120,255,.35);
+  }
+  h1.pink { color: #fff0f4; text-shadow: 0 0 12px rgba(255,61,110,.95), 0 0 46px rgba(255,0,80,.55); }
+  .sub { font-size: 12px; letter-spacing: .22em; color: var(--dim); text-transform: uppercase; margin-bottom: 26px; }
+
+  .keys { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 26px; }
+  .key {
+    font-size: 11px; letter-spacing: .1em; color: #cdeffa;
+    border: 1px solid rgba(79,240,255,.28); border-radius: 6px;
+    padding: 7px 11px; background: rgba(79,240,255,.05);
+  }
+  .key b { color: var(--cyan); }
+
+  .cta {
+    display: inline-block; font-size: 13px; letter-spacing: .3em; text-transform: uppercase;
+    color: #04121a; background: linear-gradient(180deg, #9ff8ff, #3fd9f5);
+    padding: 13px 30px; border-radius: 8px; font-weight: 700;
+    box-shadow: 0 0 26px rgba(79,240,255,.55), inset 0 0 0 1px rgba(255,255,255,.5);
+    animation: pulse 2.1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(79,240,255,.4), inset 0 0 0 1px rgba(255,255,255,.5); }
+    50%      { box-shadow: 0 0 42px rgba(79,240,255,.85), inset 0 0 0 1px rgba(255,255,255,.7); }
+  }
+
+  .stats { display: flex; gap: 40px; justify-content: center; margin: 4px 0 26px; }
+  .stat .label { margin-bottom: 6px; }
+  .stat .value { font-size: 40px; }
+
+  #err {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: none;
+    background: rgba(120,0,24,.92); color: #ffe3e9; font-size: 12px;
+    padding: 10px 14px; white-space: pre-wrap; max-height: 40vh; overflow: auto;
+  }
+</style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div class="panel" id="scoreWrap">
+      <div class="label">Score</div>
+      <div class="value" id="score">0</div>
+    </div>
+    <div class="panel" id="bestWrap">
+      <div class="label">Best</div>
+      <div class="value" id="best">0</div>
+    </div>
+    <div class="panel" id="combo">COMBO x1</div>
+    <div class="panel" id="hearts">
+      <div class="pip"></div><div class="pip"></div><div class="pip"></div>
+    </div>
+    <div class="panel" id="velo">
+      <div id="veloBar"><div id="veloFill"></div></div>
+      <div class="label">Velocity</div>
+    </div>
+  </div>
+
+  <div id="overlay"><div class="card" id="card"></div></div>
+  <div id="err"></div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
