@@ -1,17 +1,17 @@
 # Neon Drift
 
 A small endless runner built with Three.js. No build step, no install — the browser loads
-`game/vendor/three.module.js` directly.
+`01-neon-drift/vendor/three.module.js` directly.
 
 Steer a glowing craft down a neon corridor, collect gold orbs for combo points, and dodge red
 blocks. Speed ramps up the longer you survive.
 
 ## Play
 
-Serve the `game/` folder on port 12000:
+Serve the `01-neon-drift/` folder on port 12000:
 
 ```bash
-python3 game/serve.py --bind 0.0.0.0
+python3 01-neon-drift/serve.py --bind 0.0.0.0
 ```
 
 Then open <http://localhost:12000/>.
@@ -36,7 +36,7 @@ Then open <http://localhost:12000/>.
 
 | Path | Purpose |
 | --- | --- |
-| `game/index.html` | Markup, HUD, and neon styling |
-| `game/game.js` | Scene, gameplay, input, audio |
-| `game/vendor/three.module.js` | Three.js r160, vendored |
-| `game/serve.py` | Static server with ETags and gzip |
+| `01-neon-drift/index.html` | Markup, HUD, and neon styling |
+| `01-neon-drift/game.js` | Scene, gameplay, input, audio |
+| `01-neon-drift/vendor/three.module.js` | Three.js r160, vendored |
+| `01-neon-drift/serve.py` | Static server with ETags and gzip |
