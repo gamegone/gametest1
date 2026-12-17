@@ -1,42 +1,31 @@
-# Neon Drift
+# gametest1
 
-A small endless runner built with Three.js. No build step, no install — the browser loads
-`01-neon-drift/vendor/three.module.js` directly.
+Small browser demos. Each folder is self-contained and runs from a static server.
 
-Steer a glowing craft down a neon corridor, collect gold orbs for combo points, and dodge red
-blocks. Speed ramps up the longer you survive.
+| Demo | What it is | Port |
+| --- | --- | --- |
+| `01-neon-drift/` | Three.js endless runner game | 12000 |
+| `02-character-demo/` | Rigged character with walk / attack / dance animations | 12001 |
 
-## Play
+## 01-neon-drift
 
-Serve the `01-neon-drift/` folder on port 12000:
+A neon endless runner. No build step, no install.
 
 ```bash
 python3 01-neon-drift/serve.py --bind 0.0.0.0
 ```
 
-Then open <http://localhost:12000/>.
+Steer with `A`/`D` or `←`/`→`, `Space` to start, `P` to pause. Collect gold orbs for combo
+points, dodge red blocks, survive three hits. Best score is kept in `localStorage`.
 
-## Controls
+## 02-character-demo
 
-| Action | Keys |
-| --- | --- |
-| Steer left / right | `A` / `D` or `←` / `→` |
-| Start / retry | `Space` or `Enter` |
-| Pause | `P` or `Esc` |
-| Mobile | tap left/right half, or swipe |
+A third-person character sandbox using the CC0 RobotExpressive model, with all 14 of its
+animation clips playable.
 
-## Scoring
+```bash
+python3 02-character-demo/serve.py 12001 --bind 0.0.0.0
+```
 
-- Distance adds score continuously; velocity rises with distance.
-- Each orb raises the combo multiplier (max x8) and pays `20 x combo`.
-- Combo decays after 2.6 s without a pickup, and resets on a hit.
-- Three hits ends the run. Best score is kept in `localStorage`.
-
-## Files
-
-| Path | Purpose |
-| --- | --- |
-| `01-neon-drift/index.html` | Markup, HUD, and neon styling |
-| `01-neon-drift/game.js` | Scene, gameplay, input, audio |
-| `01-neon-drift/vendor/three.module.js` | Three.js r160, vendored |
-| `01-neon-drift/serve.py` | Static server with ETags and gzip |
+Walk with `WASD`, `Shift` to run, `F` or click to attack, `Space` to jump, drag to orbit the
+camera. See `02-character-demo/README.md` for the clip list and asset credit.
