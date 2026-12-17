@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
+import { heightAt, canStep, resolveCollision, cameraClip } from './map.js';
+import { buildMap } from './map-view.js';
 
 // ---------------------------------------------------------------- diagnostics
 const errEl = document.getElementById('err');
@@ -23,7 +25,7 @@ renderer.setClearColor(0x0a0e14, 1);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0e14);
-scene.fog = new THREE.Fog(0x0a0e14, 16, 46);
+scene.fog = new THREE.Fog(0x0a0e14, 26, 85);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
 
@@ -42,6 +44,7 @@ keyLight.shadow.camera.top = 8;
 keyLight.shadow.camera.bottom = -8;
 keyLight.shadow.bias = -0.0006;
 scene.add(keyLight);
+scene.add(keyLight.target);
 
 const rimLight = new THREE.PointLight(0x3fd0ff, 28, 26, 1.8);
 rimLight.position.set(-5, 3.4, -6);
@@ -51,28 +54,8 @@ const fillLight = new THREE.PointLight(0xff9f6b, 10, 20, 1.8);
 fillLight.position.set(6, 2.2, -3);
 scene.add(fillLight);
 
-// ---------------------------------------------------------------- ground
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(38, 64),
-  new THREE.MeshStandardMaterial({ color: 0x131c26, roughness: 0.92, metalness: 0.05 })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
-
-const grid = new THREE.GridHelper(80, 80, 0x2a5570, 0x16232e);
-grid.position.y = 0.002;
-grid.material.transparent = true;
-grid.material.opacity = 0.7;
-scene.add(grid);
-
-const ring = new THREE.Mesh(
-  new THREE.RingGeometry(8.9, 9.05, 96),
-  new THREE.MeshBasicMaterial({ color: 0x2f7f9e, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
-);
-ring.rotation.x = -Math.PI / 2;
-ring.position.y = 0.004;
-scene.add(ring);
+// ---------------------------------------------------------------- map
+scene.add(buildMap());
 
 // ---------------------------------------------------------------- state
 const state = {
@@ -85,6 +68,9 @@ const state = {
   emote: null,
   ready: false
 };
+
+// Feet offset of the loaded model, before the map's ground height is added.
+let baseY = 0;
 
 const ONESHOT = ['Punch', 'Jump', 'Wave', 'ThumbsUp', 'Yes', 'No', 'Death', 'WalkJump'];
 
@@ -155,7 +141,8 @@ loader.load(
     const boneHeight = Math.max(boneBox.max.y - boneBox.min.y, 0.001);
     const scale = 1.62 / boneHeight;
     model.scale.setScalar(scale);
-    model.position.y = -boneBox.min.y * scale;
+    baseY = -boneBox.min.y * scale;
+    model.position.y = baseY;
 
     scene.add(model);
     state.model = model;
@@ -193,7 +180,7 @@ function buildButtons(names) {
 }
 
 // ---------------------------------------------------------------- camera orbit
-const cam = { yaw: 0.32, pitch: 0.13, dist: 5.4, targetYaw: 0.32, targetPitch: 0.13, targetDist: 5.4 };
+const cam = { yaw: -0.5, pitch: 0.13, dist: 5.4, targetYaw: -0.5, targetPitch: 0.13, targetDist: 5.4 };
 const camTarget = new THREE.Vector3(0, 1.0, 0);
 const smoothTarget = new THREE.Vector3(0, 1.0, 0);
 
@@ -259,7 +246,7 @@ window.addEventListener('resize', () => {
 const moveDir = new THREE.Vector3();
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
-const ARENA_RADIUS = 8.6;
+const BODY_RADIUS = 0.45;
 
 function shortestAngle(from, to) {
   let d = (to - from) % (Math.PI * 2);
@@ -289,21 +276,27 @@ function updateMovement(dt) {
     moveDir.normalize();
     if (state.emote) state.emote = null;
 
-    const speed = running ? 4.6 : 1.9;
-    model.position.addScaledVector(moveDir, speed * dt);
-
-    const r = Math.hypot(model.position.x, model.position.z);
-    if (r > ARENA_RADIUS) {
-      model.position.x *= ARENA_RADIUS / r;
-      model.position.z *= ARENA_RADIUS / r;
-    }
+    const step = (running ? 4.6 : 1.9) * dt;
+    moveAxis(model, moveDir.x * step, 0);
+    moveAxis(model, 0, moveDir.z * step);
 
     const targetYaw = Math.atan2(moveDir.x, moveDir.z);
     model.rotation.y += shortestAngle(model.rotation.y, targetYaw) * Math.min(1, dt * 11);
   }
 
+  const groundY = heightAt(model.position.x, model.position.z);
+  model.position.y += (baseY + groundY - model.position.y) * Math.min(1, dt * 14);
+
   const target = locomotionTarget(moving, running);
   if (target && target !== state.current) fadeTo(target, 0.22, false);
+}
+
+function moveAxis(model, dx, dz) {
+  const { x, z } = model.position;
+  if (!canStep(x, z, x + dx, z + dz)) return;
+  const p = resolveCollision(x + dx, z + dz, BODY_RADIUS, heightAt(x, z));
+  model.position.x = p.x;
+  model.position.z = p.z;
 }
 
 function updateCamera(dt) {
@@ -311,14 +304,17 @@ function updateCamera(dt) {
   cam.pitch += (cam.targetPitch - cam.pitch) * Math.min(1, dt * 12);
   cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 10);
 
-  if (state.model) camTarget.set(state.model.position.x, 1.0, state.model.position.z);
+  if (state.model) camTarget.set(state.model.position.x, state.model.position.y - baseY + 1.0, state.model.position.z);
   smoothTarget.lerp(camTarget, Math.min(1, dt * 8));
 
   const cosPitch = Math.cos(cam.pitch);
+  const camX = smoothTarget.x + Math.sin(cam.yaw) * cosPitch * cam.dist;
+  const camZ = smoothTarget.z + Math.cos(cam.yaw) * cosPitch * cam.dist;
+  const clip = cameraClip(smoothTarget.x, smoothTarget.z, camX, camZ);
   camera.position.set(
-    smoothTarget.x + Math.sin(cam.yaw) * cosPitch * cam.dist,
+    smoothTarget.x + (camX - smoothTarget.x) * clip,
     smoothTarget.y + Math.sin(cam.pitch) * cam.dist + 0.35,
-    smoothTarget.z + Math.cos(cam.yaw) * cosPitch * cam.dist
+    smoothTarget.z + (camZ - smoothTarget.z) * clip
   );
   camera.lookAt(smoothTarget);
 }
@@ -331,8 +327,13 @@ function frame() {
   if (state.mixer) state.mixer.update(dt);
   updateMovement(dt);
   updateCamera(dt);
+  if (state.model) {
+    keyLight.position.set(state.model.position.x + 5, 9, state.model.position.z + 6);
+    keyLight.target.position.set(state.model.position.x, 0, state.model.position.z);
+  }
   renderer.render(scene, camera);
 }
 
 updateCamera(0.016);
 frame();
+
